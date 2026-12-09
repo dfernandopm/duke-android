@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DUKE SECTOR 3D - FPS Retro 2.5D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #05070a;
+      font-family: 'Courier New', Courier, monospace;
+      touch-action: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* HUD Superior Izquierdo: Vida y Puntuación */
+    #hud-top-left {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      background: rgba(12, 16, 24, 0.85);
+      border: 2px solid #f59e0b;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.35), inset 0 0 8px rgba(0, 0, 0, 0.8);
+      padding: 8px 12px;
+      color: #f8fafc;
+      min-width: 165px;
+      pointer-events: none;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+      font-size: 14px;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    .hud-label {
+      color: #fbbf24;
+    }
+
+    #health-value {
+      color: #4ade80;
+    }
+
+    #score-value {
+      color: #38bdf8;
+    }
+
+    #enemies-value {
+      color: #f87171;
+    }
+
+    #health-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      margin-bottom: 6px;
+      overflow: hidden;
+    }
+
+    #health-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ef4444, #eab308, #22c55e);
+      transition: width 0.15s ease-out;
+    }
+
+    /* Botón de audio y ayuda rápida (arriba a la derecha) */
+    #hud-top-right {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 25;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .mini-btn {
+      background: rgba(12, 16, 24, 0.85);
+      border: 2px solid #38bdf8;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 12px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    #desktop-hint {
+      background: rgba(12, 16, 24, 0.75);
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 5px 8px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      #desktop-hint {
+        display: none;
+      }
+    }
+
+    /* Mira central */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 20px;
+      transform: translate(-50%, -50%);
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(56, 255, 130, 0.9);
+      box-shadow: 0 0 4px #000;
+    }
+
+    #crosshair::before {
+      top: 9px;
+      left: 2px;
+      width: 16px;
+      height: 2px;
+    }
+
+    #crosshair::after {
+      left: 9px;
+      top: 2px;
+      width: 2px;
+      height: 16px;
+    }
+
+    /* Pistola pixelada HUD (parte inferior central) */
+    #weapon-canvas {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(58vw, 290px);
+      height: auto;
+      aspect-ratio: 1 / 1;
+      z-index: 10;
+      pointer-events: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Zona táctil derecha para girar la cámara */
+    #look-zone {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 55%;
+      height: 100%;
+      z-index: 5;
+      touch-action: none;
+    }
+
+    /* Joystick Virtual (esquina inferior izquierda) */
+    #joystick-zone {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      width: 126px;
+      height: 126px;
+      z-index: 20;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(30, 41, 59, 0.45) 0%, rgba(15, 23, 42, 0.78) 100%);
+      border: 3px solid rgba(56, 189, 248, 0.7);
+      box-shadow: 0 0 14px rgba(0, 0, 0, 0.65);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystick-knob {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 2px solid #e0f2fe;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    /* Botón grande de disparo (esquina inferior derecha) */
+    #fire-btn {
+      position: fixed;
+      bottom: 26px;
+      right: 24px;
+      width: 96px;
+      height: 96px;
+      z-index: 20;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fb7185, #dc2626 65%, #7f1d1d 100%);
+      border: 3px solid #fca5a5;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.65), inset 0 0 10px rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 14px;
+      letter-spacing: 1px;
+      text-shadow: 1px 1px 0 #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #fire-btn:active,
+    #fire-btn.pressed {
+      transform: scale(0.92);
+      box-shadow: 0 0 26px rgba(251, 191, 36, 0.95);
+      border-color: #fde047;
+    }
+
+    /* Destello rojo al recibir daño */
+    #damage-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      background: radial-gradient(circle, transparent 40%, rgba(220, 38, 38, 0.7) 100%);
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
+    }
+
+    /* Pantalla de Victoria / Derrota */
+    #overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(5, 7, 12, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #overlay-card {
+      background: #0f172a;
+      border: 3px solid #f59e0b;
+      box-shadow: 0 0 30px rgba(245, 158, 11, 0.45);
+      padding: 26px 24px;
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+      color: #f8fafc;
+    }
+
+    #overlay-title {
+      font-size: 24px;
+      color: #fbbf24;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    #overlay-desc {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+      line-height: 1.4;
+    }
+
+    #restart-btn {
+      background: linear-gradient(180deg, #f59e0b, #b45309);
+      border: 2px solid #fde68a;
+      color: #fff;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 16px;
+      padding: 12px 22px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-shadow: 1px 1px 0 #000;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container"></div>
+
+  <!-- HUD Superior Izquierdo -->
+  <div id="hud-top-left">
+    <div class="hud-row">
+      <span class="hud-label">VIDA</span>
+      <span id="health-value">100%</span>
+    </div>
+    <div id="health-bar-bg">
+      <div id="health-bar-fill"></div>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">PUNTOS</span>
+      <span id="score-value">0</span>
+    </div>
+    <div class="hud-row" style="margin-bottom: 0;">
+      <span class="hud-label">ENEMIGOS</span>
+      <span id="enemies-value">3 / 3</span>
+    </div>
+  </div>
+
+  <!-- Botón de sonido e info PC -->
+  <div id="hud-top-right">
+    <div id="desktop-hint">PC: WASD mover · Click/Espacio disparar · Ratón girar</div>
+    <button id="sound-btn" class="mini-btn" type="button">🔊 SFX</button>
+  </div>
+
+  <!-- Mira central -->
+  <div id="crosshair"></div>
+
+  <!-- Pistola Pixelada en parte inferior central -->
+  <canvas id="weapon-canvas" width="48" height="48"></canvas>
+
+  <!-- Zona derecha para deslizar cámara -->
+  <div id="look-zone"></div>
+
+  <!-- Joystick virtual inferior izquierda -->
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <!-- Botón grande inferior derecha para disparar -->
+  <button id="fire-btn" type="button">FUEGO</button>
+
+  <!-- Flash de daño -->
+  <div id="damage-flash"></div>
+
+  <!-- Pantalla fin de partida -->
+  <div id="overlay-screen">
+    <div id="overlay-card">
+      <h1 id="overlay-title">SECTOR DESPEJADO</h1>
+      <p id="overlay-desc">Puntuación final: 0</p>
+      <button id="restart-btn" type="button">JUGAR DE NUEVO</button>
+    </div>
+  </div>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. AUDIO RETRO SINTETIZADO (WEB AUDIO API)
+      // ==========================================
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function initAudio() {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) audioCtx = new AudioContextClass();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {}
+      }
+
+      function playShootSound() {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+
+          // Ruido explosivo
+          const bufferSize = audioCtx.sampleRate * 0.14;
+          const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
+          }
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1800, now);
+          filter.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          noise.start(now);
+
+          // Golpe grave del disparo
+          const osc = audioCtx.createOscillator();
+          const oscGain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.exponentialRampToValueAtTime(45, now + 0.1);
+          oscGain.gain.setValueAtTime(0.28, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+          osc.connect(oscGain);
+          oscGain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        } catch (e) {}
+      }
+
+      function playEnemyHitSound(killed) {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = killed ? 'square' : 'sawtooth';
+          osc.frequency.setValueAtTime(killed ? 340 : 240, now);
+          osc.frequency.exponentialRampToValueAtTime(killed ? 45 : 95, now + (killed ? 0.28 : 0.12));
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + (killed ? 0.28 : 0.12));
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + (killed ? 0.28 : 0.12));
+        } catch (e) {}
+      }
+
+      function playPlayerHurtSound() {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(130, now);
+          osc.frequency.linearRampToValueAtTime(55, now + 0.16);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } catch (e) {}
+      }
+
+      document.getElementById('sound-btn').addEventListener('click', function () {
+        soundEnabled = !soundEnabled;
+        this.textContent = soundEnabled ? '🔊 SFX' : '🔇 OFF';
+        if (soundEnabled) initAudio();
+      });
+
+      // ==========================================
+      // 2. GENERACIÓN PROCEDURAL DE TEXTURAS RETRO
+      // ==========================================
+      function makePixelTexture(canvas, repeatX, repeatY) {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        if (repeatX && repeatY) tex.repeat.set(repeatX, repeatY);
+        return tex;
+      }
+
+      // Textura de pared industrial / ciencia ficción (64x64)
+      function createWallTexture(repeatX, repeatY) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+
+        // Fondo metálico oscuro
+        ctx.fillStyle = '#242b38';
+        ctx.fillRect(0, 0, 64, 64);
+
+        // Paneles y biseles
+        ctx.fillStyle = '#333d4f';
+        ctx.fillRect(2, 2, 28, 48);
+        ctx.fillRect(34, 2, 28, 48);
+
+        ctx.fillStyle = '#181d26';
+        ctx.fillRect(4, 4, 24, 44);
+        ctx.fillRect(36, 4, 24, 44);
+
+        // Franja de advertencia industrial inferior (negro/amarillo)
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(0, 52, 64, 12);
+        ctx.fillStyle = '#eab308';
+        for (let i = -16; i < 64; i += 12) {
+          ctx.beginPath();
+          ctx.moveTo(i, 64);
+          ctx.lineTo(i + 6, 52);
+          ctx.lineTo(i + 12, 52);
+          ctx.lineTo(i + 6, 64);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Rejilla de ventilación y luz neón sci-fi
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(8, 12, 16, 18);
+        ctx.fillStyle = '#475569';
+        for (let y = 14; y < 29; y += 3) {
+          ctx.fillRect(10, y, 12, 1);
+        }
+
+        // Conducto energético cian
+        ctx.fillStyle = '#06b6d4';
+        ctx.fillRect(40, 10, 16, 4);
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillRect(42, 11, 12, 2);
+
+        // Pantalla/consola en pared
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(40, 20, 16, 14);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(42, 23, 8, 2);
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(42, 27, 11, 2);
+
+        // Remaches
+        ctx.fillStyle = '#64748b';
+        const rivets = [[5, 5], [26, 5], [5, 45], [26, 45], [37, 5], [58, 5], [37, 45], [58, 45]];
+        rivets.forEach(([rx, ry]) => ctx.fillRect(rx, ry, 2, 2));
+
+        // Grano / suciedad sutil
+        for (let i = 0; i < 90; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
+          ctx.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1);
+        }
+
+        return makePixelTexture(c, repeatX, repeatY);
+      }
+
+      // Textura de suelo metálico industrial (64x64)
+      function createFloorTexture(repeatX, repeatY) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#1b2029';
+        ctx.fillRect(0, 0, 64, 64);
+
+        // Placas en cuadrícula
+        ctx.strokeStyle = '#0f131a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, 30, 30);
+        ctx.strokeRect(33, 1, 30, 30);
+        ctx.strokeRect(1, 33, 30, 30);
+        ctx.strokeRect(33, 33, 30, 30);
+
+        // Relieve antiderrapante
+        ctx.fillStyle = '#2a3240';
+        for (let y = 6; y < 60; y += 8) {
+          for (let x = 6; x < 60; x += 8) {
+            ctx.fillRect(x, y, 3, 1);
+            ctx.fillRect(x + 2, y + 3, 1, 3);
+          }
+        }
+
+        // Ruido industrial
+        for (let i = 0; i < 120; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.22)';
+          ctx.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 2, 1);
+        }
+
+        return makePixelTexture(c, repeatX, repeatY);
+      }
+
+      // Textura de techo industrial con luminarias (64x64)
+      function createCeilingTexture(repeatX, repeatY) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#11151d';
+        ctx.fillRect(0, 0, 64, 64);
+
+        // Vigas
+        ctx.fillStyle = '#1e2533';
+        ctx.fillRect(0, 0, 64, 8);
+        ctx.fillRect(0, 0, 8, 64);
+
+        // Panel luminoso
+        ctx.fillStyle = '#164e63';
+        ctx.fillRect(20, 20, 24, 24);
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(24, 24, 16, 16);
+        ctx.fillStyle = '#cffafe';
+        ctx.fillRect(27, 27, 10, 10);
+
+        return makePixelTexture(c, repeatX, repeatY);
+      }
+
+      // ==========================================
+      // 3. SPRITES PIXEL ART DE ENEMIGOS Y ARMA
+      // ==========================================
+      const ENEMY_PALETTE = {
+        '.': null,
+        'K': '#09090d',
+        'G': '#3f6212',
+        'L': '#84cc16',
+        'R': '#ef4444',
+        'O': '#fb923c',
+        'Y': '#facc15',
+        'D': '#1e293b',
+        'M': '#475569',
+        'S': '#94a3b8',
+        'B': '#991b1b'
+      };
+
+      const ENEMY_TORSO = [
+        '........KKKKKKKK........',
+        '.......KLLLLLLLLK.......',
+        '......KLGGGGGGGGGK......',
+        '......KGRRKKKKRRGK......',
+        '......KGKKRRRRKKGK......',
+        '......KGGGGGGGGGGK......',
+        '.......KGGKKKKGGK.......',
+        '.....KKDDDDDDDDDDKK.....',
+        '....KDMMMMMMMMMMMMDK....',
+        '...KDMSSMMMMMMMMSSMDK...',
+        '..KDMSSMMBBBBBBMMSSMDK..',
+        '..KLLMMMBRRRRRRBMMMLLK..',
+        '..KLGMMMBYYYYYYBMMMGKK..',
+        '..KGGKMMBBBBBBBBMMKGGK..',
+        '..KGGKDDDDDDDDDDDDKGGK..',
+        '..KGGKDSSSSSSSSSSDKGGK..',
+        '...KK.KDDDDDDDDDDK.KK...',
+        '......KMMDDDDDDMMK......',
+        '......KMMDDDDDDMMK......'
+      ];
+
+      const ENEMY_LEGS_1 = [
+        '......KMMK....KMMK......',
+        '.....KMMDK....KDMMK.....',
+        '.....KDDDK....KDDDK.....',
+        '.....KMMMK....KMMMK.....',
+        '....KDDMMK....KMMDDK....',
+        '....KDDDDK....KDDDDK....',
+        '....KKKKKK....KKKKKK....'
+      ];
+
+      const ENEMY_LEGS_2 = [
+        '......KMMK....KMMK......',
+        '......KMMDK..KDMMK......',
+        '......KDDDK..KDDDK......',
+        '.....KMMMK....KMMMK.....',
+        '.....KDDDK....KDDDK.....',
+        '....KDDDDK....KDDDDK....',
+        '....KKKKKK....KKKKKK....'
+      ];
+
+      function buildEnemySpriteTexture(frameIndex, hitFlash) {
+        const c = document.createElement('canvas');
+        c.width = 24;
+        c.height = 26;
+        const ctx = c.getContext('2d');
+        const rows = ENEMY_TORSO.concat(frameIndex === 0 ? ENEMY_LEGS_1 : ENEMY_LEGS_2);
+
+        for (let y = 0; y < rows.length; y++) {
+          const row = rows[y];
+          for (let x = 0; x < row.length; x++) {
+            const ch = row[x];
+            const color = ENEMY_PALETTE[ch];
+            if (color) {
+              ctx.fillStyle = hitFlash ? (ch === 'K' ? '#7f1d1d' : '#ffffff') : color;
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        return tex;
+      }
+
+      const enemyTexFrame1 = buildEnemySpriteTexture(0, false);
+      const enemyTexFrame2 = buildEnemySpriteTexture(1, false);
+      const enemyTexHit = buildEnemySpriteTexture(0, true);
+
+      // Pistola Pixelada en HUD (Canvas 48x48)
+      const weaponCanvas = document.getElementById('weapon-canvas');
+      const weaponCtx = weaponCanvas.getContext('2d');
+
+      const PISTOL_PALETTE = {
+        '.': null,
+        'K': '#09090b',
+        'D': '#1e293b',
+        'M': '#475569',
+        'L': '#94a3b8',
+        'W': '#e2e8f0',
+        'C': '#06b6d4',
+        'B': '#451a03',
+        'N': '#78350f',
+        'S': '#d97706',
+        'F': '#f59e0b'
+      };
+
+      const PISTOL_MAP = [
+        '.............KKKKKK.............',
+        '............KLLLLLLK............',
+        '............KLWWWWLK............',
+        '...........KLMCCCCMLK...........',
+        '...........KLMDDDDMLK...........',
+        '...........KLMMMMMMLK...........',
+        '..........KDDMMMMMMDDK..........',
+        '..........KDDMMMMMMDDK..........',
+        '..........KDDDDDDDDDDK..........',
+        '.........KDDMMMMMMMMDDK.........',
+        '.........KDDMMMMMMMMDDK.........',
+        '........KDDDKKKKKKKKDDDK........',
+        '........KDDDKDDDDDDKDDDK........',
+        '........KDDDKDMMMMDKDDDK........',
+        '.......KBBBBKDDDDDDKBBBBK.......',
+        '......KBNNNNKKKKKKKKNNNNBK......',
+        '......KBNNNNBSSSSSSBNNNNBK......',
+        '.....KBBNNNNBSFFFFSBNNNNBBK.....',
+        '.....KBBNNNNBSSSSSSBNNNNBBK.....',
+        '....KKBBNNNNBDDDDDDBNNNNBBKK....',
+        '....KBBBNNNNBDDDDDDBNNNNBBBK....',
+        '...KBBBBNNNNBDDDDDDBNNNNBBBBK...'
+      ];
+
+      let weaponRecoil = 0;      // 0..1
+      let muzzleFlashTimer = 0;  // segundos
+      let walkBobTime = 0;
+
+      function renderWeaponHUD(isMoving, dt) {
+        weaponCtx.clearRect(0, 0, 48, 48);
+
+        if (weaponRecoil > 0) {
+          weaponRecoil = Math.max(0, weaponRecoil - dt * 5.2);
+        }
+        if (muzzleFlashTimer > 0) {
+          muzzleFlashTimer = Math.max(0, muzzleFlashTimer - dt);
+        }
+
+        if (isMoving) {
+          walkBobTime += dt * 10;
+        } else {
+          walkBobTime += dt * 1.8;
+        }
+
+        const bobX = isMoving ? Math.sin(walkBobTime) * 1.6 : Math.sin(walkBobTime) * 0.35;
+        const bobY = isMoving ? Math.abs(Math.cos(walkBobTime)) * 1.8 : Math.sin(walkBobTime * 2) * 0.25;
+
+        const recoilY = weaponRecoil * 7.5;
+        const offsetX = Math.round(8 + bobX);
+        const offsetY = Math.round(25 + bobY + recoilY);
+
+        // Dibujar fogonazo al disparar
+        if (muzzleFlashTimer > 0) {
+          const cx = offsetX + 16;
+          const cy = offsetY - 2;
+          weaponCtx.fillStyle = '#f97316';
+          weaponCtx.fillRect(cx - 7, cy - 8, 14, 10);
+          weaponCtx.fillRect(cx - 10, cy - 5, 20, 4);
+          weaponCtx.fillRect(cx - 2, cy - 13, 4, 14);
+
+          weaponCtx.fillStyle = '#fde047';
+          weaponCtx.fillRect(cx - 5, cy - 7, 10, 7);
+          weaponCtx.fillRect(cx - 7, cy - 4, 14, 3);
+          weaponCtx.fillRect(cx - 1, cy - 11, 2, 10);
+
+          weaponCtx.fillStyle = '#ffffff';
+          weaponCtx.fillRect(cx - 2, cy - 5, 4, 5);
+        }
+
+        // Dibujar pistola pixelada
+        for (let y = 0; y < PISTOL_MAP.length; y++) {
+          const row = PISTOL_MAP[y];
+          for (let x = 0; x < row.length; x++) {
+            const color = PISTOL_PALETTE[row[x]];
+            if (color) {
+              weaponCtx.fillStyle = color;
+              weaponCtx.fillRect(offsetX + x, offsetY + y, 1, 1);
+            }
+          }
+        }
+      }
+
+      // ==========================================
+      // 4. ESCENA THREE.JS Y ESCENARIO CERRADO
+      // ==========================================
+      const container = document.getElementById('game-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070a10);
+      scene.fog = new THREE.Fog(0x070a10, 8, 30);
+
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.rotation.order = 'YXZ';
+
+      const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+      container.appendChild(renderer.domElement);
+
+      // Iluminación
+      const ambientLight = new THREE.AmbientLight(0xb8c7e0, 0.72);
+      scene.add(ambientLight);
+
+      const centerLight = new THREE.PointLight(0x38bdf8, 1.0, 26);
+      centerLight.position.set(0, 3.8, 0);
+      scene.add(centerLight);
+
+      const muzzleLight = new THREE.PointLight(0xffaa33, 0, 12);
+      scene.add(muzzleLight);
+
+      // Dimensiones de la arena cerrada
+      const ARENA_HALF = 12;
+      const WALL_HEIGHT = 4.5;
+      const solidMeshes = [];
+      const pillarColliders = [];
+
+      // Suelo
+      const floorGeo = new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2);
+      const floorMat = new THREE.MeshLambertMaterial({ map: createFloorTexture(12, 12) });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      // Techo
+      const ceilGeo = new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2);
+      const ceilMat = new THREE.MeshLambertMaterial({ map: createCeilingTexture(8, 8) });
+      const ceiling = new THREE.Mesh(ceilGeo, ceilMat);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = WALL_HEIGHT;
+      scene.add(ceiling);
+
+      // Paredes exteriores (4 lados cerrados)
+      const wallMatLong = new THREE.MeshLambertMaterial({ map: createWallTexture(8, 1.5) });
+      const wallGeo = new THREE.PlaneGeometry(ARENA_HALF * 2, WALL_HEIGHT);
+
+      const wallConfigs = [
+        { x: 0, z: -ARENA_HALF, ry: 0 },
+        { x: 0, z: ARENA_HALF, ry: Math.PI },
+        { x: -ARENA_HALF, z: 0, ry: Math.PI / 2 },
+        { x: ARENA_HALF, z: 0, ry: -Math.PI / 2 }
+      ];
+
+      wallConfigs.forEach((cfg) => {
+        const w = new THREE.Mesh(wallGeo, wallMatLong);
+        w.position.set(cfg.x, WALL_HEIGHT / 2, cfg.z);
+        w.rotation.y = cfg.ry;
+        scene.add(w);
+        solidMeshes.push(w);
+      });
+
+      // 4 Pilares industriales interiores para dar cobertura y profundidad
+      const pillarGeo = new THREE.BoxGeometry(2.0, WALL_HEIGHT, 2.0);
+      const pillarMat = new THREE.MeshLambertMaterial({ map: createWallTexture(1, 1.5) });
+      const pillarCoords = [
+        [-5.2, -5.2],
+        [5.2, -5.2],
+        [-5.2, 5.2],
+        [5.2, 5.2]
+      ];
+
+      pillarCoords.forEach(([px, pz]) => {
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.set(px, WALL_HEIGHT / 2, pz);
+        scene.add(pillar);
+        solidMeshes.push(pillar);
+        pillarColliders.push({
+          minX: px - 1.0,
+          maxX: px + 1.0,
+          minZ: pz - 1.0,
+          maxZ: pz + 1.0
+        });
+      });
+
+      // Colisiones círculo vs paredes y pilares
+      function resolveCollisions(pos, radius) {
+        const limit = ARENA_HALF - radius;
+        if (pos.x < -limit) pos.x = -limit;
+        if (pos.x > limit) pos.x = limit;
+        if (pos.z < -limit) pos.z = -limit;
+        if (pos.z > limit) pos.z = limit;
+
+        for (let i = 0; i < pillarColliders.length; i++) {
+          const box = pillarColliders[i];
+          const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
+          const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+          const dx = pos.x - closestX;
+          const dz = pos.z - closestZ;
+          const distSq = dx * dx + dz * dz;
+
+          if (distSq < radius * radius) {
+            const dist = Math.sqrt(distSq);
+            if (dist > 0.0001) {
+              const overlap = radius - dist;
+              pos.x += (dx / dist) * overlap;
+              pos.z += (dz / dist) * overlap;
+            } else {
+              pos.x += radius;
+            }
+          }
+        }
+      }
+
+      // ==========================================
+      // 5. PARTÍCULAS Y ENEMIGOS (3 SPRITES PLANOS)
+      // ==========================================
+      const particles = [];
+
+      function spawnParticles(position, colorHex, count) {
+        const geo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        for (let i = 0; i < count; i++) {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.copy(position);
+          scene.add(mesh);
+          particles.push({
+            mesh: mesh,
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 5,
+              Math.random() * 4 + 1,
+              (Math.random() - 0.5) * 5
+            ),
+            life: 0.45 + Math.random() * 0.25
+          });
+        }
+      }
+
+      let enemies = [];
+      const ENEMY_SPAWNS = [
+        new THREE.Vector3(-6.5, 1.1, -8.2),
+        new THREE.Vector3(0.0, 1.1, -9.2),
+        new THREE.Vector3(6.5, 1.1, -8.2)
+      ];
+
+      function spawnEnemies() {
+        enemies.forEach((e) => scene.remove(e.sprite));
+        enemies = [];
+
+        ENEMY_SPAWNS.forEach((pos, idx) => {
+          const mat = new THREE.SpriteMaterial({
+            map: enemyTexFrame1,
+            transparent: true
+          });
+          const sprite = new THREE.Sprite(mat);
+          sprite.position.copy(pos);
+          sprite.scale.set(1.85, 2.15, 1);
+          scene.add(sprite);
+
+          enemies.push({
+            id: idx,
+            sprite: sprite,
+            hp: 3,
+            speed: 1.55 + idx * 0.12,
+            animTimer: Math.random() * 0.5,
+            hitFlashTimer: 0,
+            attackCooldown: 0
+          });
+        });
+      }
+
+      // ==========================================
+      // 6. ESTADO DEL JUGADOR Y HUD
+      // ==========================================
+      const player = {
+        pos: new THREE.Vector3(0, 1.6, 8.5),
+        yaw: 0,
+        pitch: 0,
+        health: 100,
+        score: 0,
+        gameOver: false
+      };
+
+      const healthValEl = document.getElementById('health-value');
+      const healthBarEl = document.getElementById('health-bar-fill');
+      const scoreValEl = document.getElementById('score-value');
+      const enemiesValEl = document.getElementById('enemies-value');
+      const damageFlashEl = document.getElementById('damage-flash');
+      const overlayScreen = document.getElementById('overlay-screen');
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayDesc = document.getElementById('overlay-desc');
+
+      let damageFlashTimer = 0;
+
+      function updateHUD() {
+        const hp = Math.max(0, Math.round(player.health));
+        healthValEl.textContent = hp + '%';
+        healthBarEl.style.width = hp + '%';
+        healthValEl.style.color = hp > 55 ? '#4ade80' : hp > 25 ? '#facc15' : '#ef4444';
+        scoreValEl.textContent = player.score;
+        enemiesValEl.textContent = enemies.length + ' / 3';
+      }
+
+      function endGame(victory) {
+        player.gameOver = true;
+        if (document.pointerLockElement) {
+          document.exitPointerLock();
+        }
+        overlayTitle.textContent = victory ? '¡SECTOR DESPEJADO!' : 'MISIÓN FALLIDA';
+        overlayTitle.style.color = victory ? '#4ade80' : '#ef4444';
+        overlayDesc.textContent = victory
+          ? `Eliminaste a los 3 enemigos. Puntuación final: ${player.score}`
+          : `Has caído en combate. Puntuación final: ${player.score}`;
+        overlayScreen.style.display = 'flex';
+      }
+
+      function resetGame() {
+        player.pos.set(0, 1.6, 8.5);
+        player.yaw = 0;
+        player.pitch = 0;
+        player.health = 100;
+        player.score = 0;
+        player.gameOver = false;
+        weaponRecoil = 0;
+        muzzleFlashTimer = 0;
+        damageFlashTimer = 0;
+        overlayScreen.style.display = 'none';
+        spawnEnemies();
+        updateHUD();
+      }
+
+      document.getElementById('restart-btn').addEventListener('click', resetGame);
+
+      // ==========================================
+      // 7. DISPARO Y RAYCASTING
+      // ==========================================
+      const raycaster = new THREE.Raycaster();
+      let fireCooldown = 0;
+
+      function shoot() {
+        if (player.gameOver || fireCooldown > 0) return;
+        initAudio();
+
+        fireCooldown = 0.27;
+        weaponRecoil = 1.0;
+        muzzleFlashTimer = 0.08;
+        muzzleLight.intensity = 2.6;
+        muzzleLight.position.copy(camera.position);
+        playShootSound();
+
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+
+        // Distancia al muro o pilar más cercano en la línea de tiro
+        const wallHits = raycaster.intersectObjects(solidMeshes, false);
+        const minWallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
+
+        // Comprobar impacto contra sprites enemigos
+        const enemySprites = enemies.map((e) => e.sprite);
+        const enemyHits = raycaster.intersectObjects(enemySprites, false);
+
+        if (enemyHits.length > 0 && enemyHits[0].distance < minWallDist) {
+          const hitSprite = enemyHits[0].object;
+          const enemyIndex = enemies.findIndex((e) => e.sprite === hitSprite);
+
+          if (enemyIndex !== -1) {
+            const enemy = enemies[enemyIndex];
+            enemy.hp -= 1;
+            enemy.hitFlashTimer = 0.14;
+            enemy.sprite.material.map = enemyTexHit;
+
+            // Empuje leve hacia atrás
+            const pushDir = new THREE.Vector3().subVectors(enemy.sprite.position, player.pos);
+            pushDir.y = 0;
+            if (pushDir.lengthSq() > 0.001) {
+              pushDir.normalize();
+              enemy.sprite.position.x += pushDir.x * 0.45;
+              enemy.sprite.position.z += pushDir.z * 0.45;
+              resolveCollisions(enemy.sprite.position, 0.55);
+            }
+
+            if (enemy.hp <= 0) {
+              // Enemigo destruido tras 3 disparos
+              spawnParticles(enemy.sprite.position, 0x84cc16, 16);
+              spawnParticles(enemy.sprite.position, 0xef4444, 10);
+              scene.remove(enemy.sprite);
+              enemies.splice(enemyIndex, 1);
+              player.score += 200;
+              playEnemyHitSound(true);
+              updateHUD();
+
+              if (enemies.length === 0) {
+                setTimeout(() => {
+                  if (!player.gameOver && enemies.length === 0) {
+                    endGame(true);
+                  }
+                }, 420);
+              }
+            } else {
+              spawnParticles(enemyHits[0].point, 0xef4444, 7);
+              player.score += 50;
+              playEnemyHitSound(false);
+              updateHUD();
+            }
+          }
+        } else if (wallHits.length > 0) {
+          // Chispas en la pared
+          spawnParticles(wallHits[0].point, 0xfbbf24, 5);
+        }
+      }
+
+      // ==========================================
+      // 8. CONTROLES MÓVILES (MULTI-TOUCH) Y PC
+      // ==========================================
+      const keys = {};
+      let joyMoveX = 0; // -1..1 (izquierda/derecha)
+      let joyMoveY = 0; // -1..1 (arriba/abajo -> adelante/atrás)
+      let isFiringHeld = false;
+
+      // Teclado PC
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          isFiringHeld = true;
+          shoot();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'Space') {
+          isFiringHeld = false;
+        }
+      });
+
+      // Joystick virtual (esquina inferior izquierda)
+      const joystickZone = document.getElementById('joystick-zone');
+      const joystickKnob = document.getElementById('joystick-knob');
+      let joyTouchId = null;
+      let joyMouseActive = false;
+
+      function updateJoystick(clientX, clientY) {
+        const rect = joystickZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxRadius = rect.width * 0.36;
+
+        let dx = clientX - centerX;
+        let dy = clientY - centerY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+
+        joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyMoveX = dx / maxRadius;
+        joyMoveY = dy / maxRadius;
+      }
+
+      function resetJoystick() {
+        joyTouchId = null;
+        joyMouseActive = false;
+        joyMoveX = 0;
+        joyMoveY = 0;
+        joystickKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      joystickZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        initAudio();
+        if (joyTouchId === null && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          joyTouchId = t.identifier;
+          updateJoystick(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchmove', (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === joyTouchId) {
+            updateJoystick(t.clientX, t.clientY);
+          } else if (t.identifier === lookTouchId) {
+            const dx = t.clientX - lastLookX;
+            const dy = t.clientY - lastLookY;
+            lastLookX = t.clientX;
+            lastLookY = t.clientY;
+            player.yaw -= dx * 0.0058;
+            player.pitch = Math.max(-0.42, Math.min(0.42, player.pitch - dy * 0.0038));
+          }
+        }
+      }, { passive: false });
+
+      function handleTouchEnd(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === joyTouchId) {
+            resetJoystick();
+          }
+          if (t.identifier === lookTouchId) {
+            lookTouchId = null;
+          }
+          if (t.identifier === fireTouchId) {
+            fireTouchId = null;
+            isFiringHeld = false;
+            fireBtn.classList.remove('pressed');
+          }
+        }
+      }
+
+      window.addEventListener('touchend', handleTouchEnd);
+      window.addEventListener('touchcancel', handleTouchEnd);
+
+      // Soporte opcional con ratón sobre el joystick (útil en emuladores PC)
+      joystickZone.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        joyMouseActive = true;
+        updateJoystick(e.clientX, e.clientY);
+      });
+
+      // Zona derecha para deslizar el dedo y girar la cámara
+      const lookZone = document.getElementById('look-zone');
+      let lookTouchId = null;
+      let lastLookX = 0;
+      let lastLookY = 0;
+
+      lookZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        initAudio();
+        if (lookTouchId === null && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }, { passive: false });
+
+      // Botón grande de disparo (esquina inferior derecha)
+      const fireBtn = document.getElementById('fire-btn');
+      let fireTouchId = null;
+
+      fireBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        initAudio();
+        if (e.changedTouches.length > 0) {
+          fireTouchId = e.changedTouches[0].identifier;
+        }
+        isFiringHeld = true;
+        fireBtn.classList.add('pressed');
+        shoot();
+      }, { passive: false });
+
+      fireBtn.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        initAudio();
+        isFiringHeld = true;
+        fireBtn.classList.add('pressed');
+        shoot();
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (joyMouseActive) resetJoystick();
+        isFiringHeld = false;
+        fireBtn.classList.remove('pressed');
+      });
+
+      // Controles de ratón para escritorio (Pointer Lock + fallback por arrastre)
+      let isMouseDragging = false;
+      let prevMouseX = 0;
+      let prevMouseY = 0;
+
+      function onViewportMouseDown(e) {
+        if (player.gameOver) return;
+        initAudio();
+        if (document.pointerLockElement === renderer.domElement) {
+          if (e.button === 0) shoot();
+        } else {
+          // Intentar activar Pointer Lock en PC, y además permitir disparo inmediato
+          if (renderer.domElement.requestPointerLock) {
+            try {
+              renderer.domElement.requestPointerLock();
+            } catch (err) {}
+          }
+          isMouseDragging = true;
+          prevMouseX = e.clientX;
+          prevMouseY = e.clientY;
+          if (e.button === 0) shoot();
+        }
+      }
+
+      renderer.domElement.addEventListener('mousedown', onViewportMouseDown);
+      lookZone.addEventListener('mousedown', onViewportMouseDown);
+
+      window.addEventListener('mousemove', (e) => {
+        if (joyMouseActive) {
+          updateJoystick(e.clientX, e.clientY);
+          return;
+        }
+        if (player.gameOver) return;
+
+        if (document.pointerLockElement === renderer.domElement) {
+          player.yaw -= e.movementX * 0.0024;
+          player.pitch = Math.max(-0.42, Math.min(0.42, player.pitch - e.movementY * 0.0018));
+        } else if (isMouseDragging) {
+          const dx = e.clientX - prevMouseX;
+          const dy = e.clientY - prevMouseY;
+          prevMouseX = e.clientX;
+          prevMouseY = e.clientY;
+          player.yaw -= dx * 0.004;
+          player.pitch = Math.max(-0.42, Math.min(0.42, player.pitch - dy * 0.0025));
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        isMouseDragging = false;
+      });
+
+      // Redimensionado responsive (móvil vertical/horizontal y PC)
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ==========================================
+      // 9. BUCLE PRINCIPAL DEL JUEGO
+      // ==========================================
+      spawnEnemies();
+      updateHUD();
+
+      let lastTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (fireCooldown > 0) fireCooldown -= dt;
+        if (isFiringHeld && fireCooldown <= 0 && !player.gameOver) {
+          shoot();
+        }
+
+        if (muzzleLight.intensity > 0) {
+          muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 28);
+        }
+
+        if (damageFlashTimer > 0) {
+          damageFlashTimer -= dt;
+          if (damageFlashTimer <= 0) damageFlashEl.style.opacity = '0';
+        }
+
+        let isMoving = false;
+
+        if (!player.gameOver) {
+          // Giro con flechas en PC
+          if (keys['ArrowLeft']) player.yaw += 2.2 * dt;
+          if (keys['ArrowRight']) player.yaw -= 2.2 * dt;
+
+          // Movimiento WASD + Joystick
+          let forwardInput = -joyMoveY;
+          let strafeInput = joyMoveX;
+
+          if (keys['KeyW'] || keys['ArrowUp']) forwardInput += 1;
+          if (keys['KeyS'] || keys['ArrowDown']) forwardInput -= 1;
+          if (keys['KeyA']) strafeInput -= 1;
+          if (keys['KeyD']) strafeInput += 1;
+
+          const inputMag = Math.hypot(forwardInput, strafeInput);
+          if (inputMag > 0.08) {
+            isMoving = true;
+            if (inputMag > 1) {
+              forwardInput /= inputMag;
+              strafeInput /= inputMag;
+            }
+
+            const moveSpeed = 5.4;
+            const fwdX = -Math.sin(player.yaw);
+            const fwdZ = -Math.cos(player.yaw);
+            const rightX = Math.cos(player.yaw);
+            const rightZ = -Math.sin(player.yaw);
+
+            player.pos.x += (fwdX * forwardInput + rightX * strafeInput) * moveSpeed * dt;
+            player.pos.z += (fwdZ * forwardInput + rightZ * strafeInput) * moveSpeed * dt;
+            resolveCollisions(player.pos, 0.55);
+          }
+
+          // Aplicar posición y rotación a la cámara
+          const headBob = isMoving ? Math.sin(walkBobTime * 1.1) * 0.045 : 0;
+          camera.position.set(player.pos.x, player.pos.y + headBob, player.pos.z);
+          camera.rotation.y = player.yaw;
+          camera.rotation.x = player.pitch;
+
+          // Actualizar los 3 enemigos (sprites planos siempre mirando al jugador)
+          for (let i = 0; i < enemies.length; i++) {
+            const enemy = enemies[i];
+            const pos = enemy.sprite.position;
+
+            // Parpadeo de impacto o animación de caminata
+            if (enemy.hitFlashTimer > 0) {
+              enemy.hitFlashTimer -= dt;
+              if (enemy.hitFlashTimer <= 0) {
+                enemy.sprite.material.map = enemyTexFrame1;
+              }
+            } else {
+              enemy.animTimer += dt;
+              if (enemy.animTimer >= 0.28) {
+                enemy.animTimer = 0;
+                enemy.sprite.material.map =
+                  enemy.sprite.material.map === enemyTexFrame1 ? enemyTexFrame2 : enemyTexFrame1;
+              }
+            }
+
+            if (enemy.attackCooldown > 0) {
+              enemy.attackCooldown -= dt;
+            }
+
+            // Dirección lenta hacia el jugador
+            const toPlayerX = player.pos.x - pos.x;
+            const toPlayerZ = player.pos.z - pos.z;
+            const dist = Math.hypot(toPlayerX, toPlayerZ);
+
+            if (dist > 1.05) {
+              let dirX = toPlayerX / dist;
+              let dirZ = toPlayerZ / dist;
+
+              // Separación suave entre enemigos para que no se solapen
+              for (let j = 0; j < enemies.length; j++) {
+                if (i === j) continue;
+                const other = enemies[j].sprite.position;
+                const sx = pos.x - other.x;
+                const sz = pos.z - other.z;
+                const sDist = Math.hypot(sx, sz);
+                if (sDist > 0.001 && sDist < 1.6) {
+                  dirX += (sx / sDist) * 0.65;
+                  dirZ += (sz / sDist) * 0.65;
+                }
+              }
+
+              const norm = Math.hypot(dirX, dirZ) || 1;
+              pos.x += (dirX / norm) * enemy.speed * dt;
+              pos.z += (dirZ / norm) * enemy.speed * dt;
+              resolveCollisions(pos, 0.55);
+            } else if (enemy.attackCooldown <= 0) {
+              // Daño por contacto al jugador
+              enemy.attackCooldown = 0.95;
+              player.health -= 12;
+              damageFlashTimer = 0.25;
+              damageFlashEl.style.opacity = '0.85';
+              playPlayerHurtSound();
+              updateHUD();
+
+              if (player.health <= 0) {
+                player.health = 0;
+                updateHUD();
+                endGame(false);
+              }
+            }
+          }
+        }
+
+        // Actualizar partículas de impacto/explosión
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          p.vel.y -= 12 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          if (p.mesh.position.y < 0.06) p.mesh.position.y = 0.06;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+          }
+        }
+
+        renderWeaponHUD(isMoving && !player.gameOver, dt);
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
